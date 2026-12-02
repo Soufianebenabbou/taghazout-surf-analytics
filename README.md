@@ -1,2 +1,97 @@
-# taghazout-surf-analytics
-Pipeline data des conditions de surf à Taghazout : API Open-Meteo → BigQuery → dbt → dashboard
+taghazout-surf-analytics
+
+Pipeline de données sur les conditions de mer à Taghazout (Maroc). API Open-Meteo → BigQuery → dbt → Looker Studio.
+
+Le but : savoir quand les conditions sont bonnes pour surfer à Taghazout, et pour quel niveau.
+
+Dashboard : https://lookerstudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72
+
+<!-- capture à mettre dans docs/ puis décommenter --> <!-- ![Dashboard](docs/dashboard.png) -->
+Données
+Source : API Marine d'Open-Meteo (houle, vent, température de l'eau)
+Historique : 17 544 relevés horaires, soit 2 ans
+Prévisions : 168 relevés, soit 7 jours glissants
+Collecte relancée tous les jours à 6h UTC par GitHub Actions
+Architecture
+API Open-Meteo
+  -> collecte Python (collecte/, pipeline.py)
+  -> BigQuery, dataset taghazout_raw
+  -> dbt : staging, puis dim + faits, puis marts
+  -> Looker Studio
+Modèles dbt
+
+Schéma en étoile, 7 modèles.
+
+Staging
+
+stg_conditions_historique
+stg_conditions_previsions
+
+Dimension et faits
+
+dim_temps (731 jours)
+fct_conditions_horaires (17 544 lignes)
+
+Marts
+
+mart_fenetres_horaires : les créneaux favorables par jour et par tranche horaire
+mart_previsions_notees : les prévisions à 7 jours, notées
+mart_saisonnalite_mensuelle : la saisonnalité mois par mois
+Dashboard
+
+Quatre pages, une question par page.
+
+Quelle saison : comment la houle et sa période structurent l'année.
+Quelle heure : une heatmap 12 mois x 14 heures, score moyen par créneau.
+Quel niveau : les fenêtres notées 7/10 ou plus, pour debutant, intermediaire et experimente.
+Les 7 prochains jours : les 168 heures de prévisions, notées heure par heure.
+
+Chaque page porte une lecture écrite du graphique, pas seulement le graphique.
+
+Scoring
+
+La note sur 10 n'est pas dans la donnée source, elle est calculée dans dbt.
+
+Trois composantes : points_taille, points_periode, points_vent. Elles donnent score_surf, puis deux variantes selon le niveau, score_debutant et score_confirme, et enfin niveau_favorise : le niveau qui aurait passé la meilleure session sur ce créneau.
+
+Deux indicateurs dérivés complètent le modèle : vent_offshore et brouillard.
+
+Fiabilité
+
+Open-Meteo limite ses appels par adresse IP. Les runners GitHub partagent leurs IP, donc certains matins l'appel part en timeout sans que le code soit en cause.
+
+Ce qui est en place :
+
+réessais après 1, 3 puis 5 minutes
+test dbt test_previsions_fraiches : si la donnée n'est pas à jour, il remonte dès le lendemain
+relance manuelle possible depuis GitHub Actions
+
+Une collecte ratée ne passe donc pas inaperçue.
+
+Structure
+.github/workflows/      collecte quotidienne
+collecte/               appels API et chargement BigQuery
+transformation/
+  taghazout_transform/  projet dbt
+pipeline.py             point d'entrée
+requirements.txt
+Relancer le projet
+bash
+# dépendances
+pip install -r requirements.txt
+
+# collecte + chargement dans BigQuery
+python pipeline.py
+
+# transformations dbt
+cd transformation
+dbt run --project-dir taghazout_transform
+
+# tests de qualité
+dbt test --project-dir taghazout_transform
+
+Il faut un projet GCP avec BigQuery activé et un profil dbt dans ~/.dbt/profiles.yml. Aucune clé n'est versionnée, l'authentification passe par un compte de service ignoré par .gitignore.
+
+Stack
+
+Python, pandas, BigQuery, dbt, GitHub Actions, Looker Studio, SQL.
