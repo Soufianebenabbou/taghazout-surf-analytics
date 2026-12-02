@@ -6,6 +6,12 @@ Le but : savoir quand les conditions sont bonnes pour surfer à Taghazout, et po
 
 Dashboard : https://lookerstudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72
 
+![Saison](docs/dashboard-1-saison.png)
+
+![Heure](docs/dashboard-2-heure.png)
+
+![Niveau](docs/dashboard-3-niveau.png)
+
 <!-- capture à mettre dans docs/ puis décommenter --> <!-- ![Dashboard](docs/dashboard.png) -->
 Données
 Source : API Marine d'Open-Meteo (houle, vent, température de l'eau)
