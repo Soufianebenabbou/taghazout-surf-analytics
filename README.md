@@ -1,88 +1,105 @@
-taghazout-surf-analytics
+# taghazout-surf-analytics
 
-Pipeline de données sur les conditions de mer à Taghazout (Maroc). API Open-Meteo → BigQuery → dbt → Looker Studio.
+Pipeline de données sur les conditions de mer à Taghazout (Maroc).
+API Open-Meteo → BigQuery → dbt → Looker Studio.
 
 Le but : savoir quand les conditions sont bonnes pour surfer à Taghazout, et pour quel niveau.
 
-Dashboard : https://lookerstudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72
+**Dashboard :** [Surf à Taghazout](https://lookerstudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72)
 
-![Saison](docs/dashboard-1-saison.png)
+![Quelle saison](docs/dashboard-1-saison.png)
 
-![Heure](docs/dashboard-2-heure.png)
+![Quand surfer, selon le mois](docs/dashboard-2-heure.png)
 
-![Niveau](docs/dashboard-3-niveau.png)
+![Quel niveau](docs/dashboard-3-niveau.png)
 
-<!-- capture à mettre dans docs/ puis décommenter --> <!-- ![Dashboard](docs/dashboard.png) -->
-Données
-Source : API Marine d'Open-Meteo (houle, vent, température de l'eau)
-Historique : 17 544 relevés horaires, soit 2 ans
-Prévisions : 168 relevés, soit 7 jours glissants
-Collecte relancée tous les jours à 6h UTC par GitHub Actions
-Architecture
+## Données
+
+- **Source** : API Marine d'Open-Meteo (houle, vent, température de l'eau)
+- **Historique** : 17 544 relevés horaires, soit 2 ans
+- **Prévisions** : 168 relevés, soit 7 jours glissants
+- **Fraîcheur** : collecte relancée tous les jours à 6h UTC par GitHub Actions
+
+## Architecture
+
+```
 API Open-Meteo
   -> collecte Python (collecte/, pipeline.py)
   -> BigQuery, dataset taghazout_raw
-  -> dbt : staging, puis dim + faits, puis marts
+  -> dbt : staging, puis dimension + faits, puis marts
   -> Looker Studio
-Modèles dbt
+```
+
+## Modèles dbt
 
 Schéma en étoile, 7 modèles.
 
-Staging
+**Staging**
 
-stg_conditions_historique
-stg_conditions_previsions
+- `stg_conditions_historique`
+- `stg_conditions_previsions`
 
-Dimension et faits
+**Dimension et faits**
 
-dim_temps (731 jours)
-fct_conditions_horaires (17 544 lignes)
+- `dim_temps` — 731 jours
+- `fct_conditions_horaires` — 17 544 lignes
 
-Marts
+**Marts**
 
-mart_fenetres_horaires : les créneaux favorables par jour et par tranche horaire
-mart_previsions_notees : les prévisions à 7 jours, notées
-mart_saisonnalite_mensuelle : la saisonnalité mois par mois
-Dashboard
+- `mart_fenetres_horaires` — les créneaux favorables par jour et par tranche horaire
+- `mart_previsions_notees` — les prévisions à 7 jours, notées
+- `mart_saisonnalite_mensuelle` — la saisonnalité mois par mois
 
-Quatre pages, une question par page.
+## Dashboard
 
-Quelle saison : comment la houle et sa période structurent l'année.
-Quelle heure : une heatmap 12 mois x 14 heures, score moyen par créneau.
-Quel niveau : les fenêtres notées 7/10 ou plus, pour debutant, intermediaire et experimente.
-Les 7 prochains jours : les 168 heures de prévisions, notées heure par heure.
+Cinq pages, une question par page.
+
+1. **Quelle saison** — comment la houle et sa période structurent l'année.
+2. **Quand surfer, selon le mois** — une heatmap 12 mois × 14 heures, score moyen par créneau.
+3. **Quel niveau** — les fenêtres notées 7/10 ou plus, pour débutant, intermédiaire et expérimenté.
+4. **Les 7 prochains jours** — les 168 heures de prévisions, notées heure par heure.
+5. **Ce qu'il faut retenir** — les constats, les recommandations par niveau, et les limites de l'analyse.
 
 Chaque page porte une lecture écrite du graphique, pas seulement le graphique.
 
-Scoring
+## Scoring
 
 La note sur 10 n'est pas dans la donnée source, elle est calculée dans dbt.
 
-Trois composantes : points_taille, points_periode, points_vent. Elles donnent score_surf, puis deux variantes selon le niveau, score_debutant et score_confirme, et enfin niveau_favorise : le niveau qui aurait passé la meilleure session sur ce créneau.
+Trois composantes : `points_taille`, `points_periode`, `points_vent`. Elles donnent `score_surf`,
+puis deux variantes selon le niveau, `score_debutant` et `score_confirme`,
+et enfin `niveau_favorise` : le niveau qui aurait passé la meilleure session sur ce créneau.
 
-Deux indicateurs dérivés complètent le modèle : vent_offshore et brouillard.
+Deux indicateurs dérivés complètent le modèle : `vent_offshore` et `brouillard`.
 
-Fiabilité
+## Fiabilité
 
-Open-Meteo limite ses appels par adresse IP. Les runners GitHub partagent leurs IP, donc certains matins l'appel part en timeout sans que le code soit en cause.
+Open-Meteo limite ses appels par adresse IP. Les runners GitHub partagent leurs IP,
+donc certains matins l'appel part en timeout sans que le code soit en cause.
 
 Ce qui est en place :
 
-réessais après 1, 3 puis 5 minutes
-test dbt test_previsions_fraiches : si la donnée n'est pas à jour, il remonte dès le lendemain
-relance manuelle possible depuis GitHub Actions
+- réessais après 1, 3 puis 5 minutes
+- test dbt `test_previsions_fraiches` : si la donnée n'est pas à jour, il remonte dès le lendemain
+- relance manuelle possible depuis GitHub Actions
 
 Une collecte ratée ne passe donc pas inaperçue.
 
-Structure
+## Structure
+
+```
 .github/workflows/      collecte quotidienne
 collecte/               appels API et chargement BigQuery
 transformation/
   taghazout_transform/  projet dbt
+docs/                   captures du dashboard
 pipeline.py             point d'entrée
 requirements.txt
-Relancer le projet
-bash
+```
+
+## Relancer le projet
+
+```bash
 # dépendances
 pip install -r requirements.txt
 
@@ -95,9 +112,11 @@ dbt run --project-dir taghazout_transform
 
 # tests de qualité
 dbt test --project-dir taghazout_transform
+```
 
-Il faut un projet GCP avec BigQuery activé et un profil dbt dans ~/.dbt/profiles.yml. Aucune clé n'est versionnée, l'authentification passe par un compte de service ignoré par .gitignore.
+Il faut un projet GCP avec BigQuery activé et un profil dbt dans `~/.dbt/profiles.yml`.
+Aucune clé n'est versionnée : l'authentification passe par un compte de service ignoré par `.gitignore`.
 
-Stack
+## Stack
 
 Python, pandas, BigQuery, dbt, GitHub Actions, Looker Studio, SQL.
