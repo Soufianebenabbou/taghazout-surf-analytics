@@ -1,0 +1,102 @@
+version: 2
+
+seeds:
+  - name: spots_taghazout
+    description: >
+      Table de reference des sept spots de surf de la baie de Taghazout,
+      ecrite a la main.
+
+      POURQUOI CETTE TABLE EXISTE
+      La collecte porte sur un seul point de coordonnees. Les scores par
+      niveau qui en decoulent utilisent la taille de la houle comme
+      approximation du niveau de surf, ce qui est une convention et non une
+      mesure. Cette table apporte l'information que la meteo ne contient
+      pas : a Taghazout, le niveau est attache au spot, pas a la taille.
+      Une houle de 2 m fait marcher Banana Beach pour un debutant ET Anchor
+      Point pour un confirme, le meme jour, a trois kilometres d'ecart.
+
+      CE QUE CONTIENT CHAQUE LIGNE
+      Les fourchettes de houle sont celles publiees par les guides de la
+      baie, recopiees sans interpretation. Les niveaux de regroupement
+      (colonnes niveau_min et niveau_max) sont en revanche un choix : ils resument le
+      libelle du guide, conserve tel quel dans niveau_guide.
+
+      LIMITES
+      Les guides annoncent de la houle (swell), la colonne hauteur_vague_m
+      de fct_conditions_horaires est une hauteur de vague. Grandeurs
+      proches, pas identiques.
+      Les fourchettes se chevauchent largement : de 1,5 a 2,5 m, six des
+      sept spots sont dans leur plage. L'orientation ne discrimine pas non
+      plus, tous veulent du nord-ouest. Ce qui separe reellement ces spots
+      est la forme du fond, que ce modele ne capture pas.
+
+      SOURCES
+      immersi-travel.com/spots-surf-taghazout/
+      oupartirsurfer.com/spot/taghazout-anchor-point/
+
+    columns:
+      - name: spot
+        description: Nom du spot, tel qu'il est employe localement.
+        tests:
+          - unique
+          - not_null
+
+      # Niveau le plus accessible du spot
+      - name: niveau_min
+        description: >
+          Niveau le plus accessible du spot : Debutant, Intermediaire ou
+          Confirme. Resume du libelle du guide.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Débutant', 'Intermédiaire', 'Confirmé']
+
+      # Niveau le plus exigeant du spot
+      - name: niveau_max
+        description: >
+          Niveau le plus exigeant du spot. Egal a niveau_min quand le guide
+          ne donne qu'un niveau. Anchor Point : les guides divergent
+          (avances a pros / intermediaire solide a expert), on retient
+          Confirme par prudence.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Débutant', 'Intermédiaire', 'Confirmé']
+
+      - name: niveau_guide
+        description: Le libelle d'origine du guide, conserve mot pour mot.
+        tests:
+          - not_null
+
+      - name: houle_min_m
+        description: >
+          Houle minimale, en metres, en dessous de laquelle le spot ne
+          fonctionne pas.
+        tests:
+          - not_null
+
+      - name: houle_max_m
+        description: >
+          Houle maximale, en metres, au-dela de laquelle le spot sort de la
+          fourchette annoncee par le guide.
+        tests:
+          - not_null
+
+      - name: orientation
+        description: Orientation de houle qui fait marcher le spot.
+        tests:
+          - not_null
+
+      - name: fond
+        description: Nature du fond sur lequel la vague casse.
+
+      - name: ordre_sud_nord
+        description: >
+          Position du spot le long de la cote, du sud vers le nord. Sert a
+          ordonner les spots dans le tableau de bord plutot que de les
+          trier par ordre alphabetique.
+        tests:
+          - unique
+          - not_null

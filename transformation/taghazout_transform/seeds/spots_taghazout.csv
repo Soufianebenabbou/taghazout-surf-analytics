@@ -1,0 +1,8 @@
+spot,niveau_min,niveau_max,niveau_guide,houle_min_m,houle_max_m,orientation,fond,ordre_sud_nord
+Banana Beach,Débutant,Débutant,débutants,1.0,2.5,NW,sable,1
+Panoramas,Débutant,Intermédiaire,débutants à intermédiaires,1.0,3.0,NW,sable et rochers,2
+Hash Point,Intermédiaire,Intermédiaire,intermédiaires,1.5,2.5,NW à W,sable et rochers,3
+La Source,Intermédiaire,Intermédiaire,intermédiaires,1.5,3.0,NW à W,rochers,4
+Anchor Point,Confirmé,Confirmé,avancés à pros,1.5,3.0,NW,sable et rochers,5
+Killer Point,Confirmé,Confirmé,confirmés à pros,1.8,4.0,NW,pointe rocheuse,6
+Boilers,Confirmé,Confirmé,confirmés à pros,1.5,3.5,NW,récif,7
