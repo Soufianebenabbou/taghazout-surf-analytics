@@ -15,12 +15,10 @@ import sys
 
 sys.path.append("collecte")
 from collecte import (  # noqa: E402
-    charger_historique,
+    actualiser_historique,
     charger_previsions,
-    collecter_historique,
     collecter_previsions,
     enrichir,
-    historique_deja_complet,
 )
 
 logging.basicConfig(
@@ -37,20 +35,14 @@ CIBLE_DBT = os.getenv("DBT_TARGET")
 
 
 def etape_collecte():
-    """Interroge les API et charge les deux tables dans BigQuery.
-
-    L'historique porte sur une periode passee et figee : on ne le recollecte
-    que s'il manque en base. C'est l'appel le plus lourd (17 544 lignes) et
-    le seul que l'API Archive d'Open-Meteo refuse aux serveurs de GitHub
-    Actions -- le sauter quand il est inutile rend l'execution quotidienne
-    rapide et fiable.
-    """
-    logger.info("=== Collecte des donnees ===")
-
-    if not historique_deja_complet():
-        charger_historique(enrichir(collecter_historique()))
-
+    """Conserver les prévisions à jour même si une archive est indisponible."""
     charger_previsions(enrichir(collecter_previsions()))
+    try:
+        actualiser_historique()
+    except Exception as erreur:
+        logger.exception("Historique en retard, poursuite du build des prévisions")
+        return erreur
+    return None
 
 
 def etape_transformation():
@@ -70,8 +62,10 @@ def etape_transformation():
 
 def main():
     """Enchaine les deux etapes, dans cet ordre."""
-    etape_collecte()
+    retard = etape_collecte()
     etape_transformation()
+    if retard is not None:
+        raise retard
     logger.info("Pipeline termine.")
 
 

@@ -16,7 +16,7 @@ Le but : savoir quand les conditions sont bonnes pour surfer à Taghazout, et po
 ## Données
 
 - **Source** : API Marine d'Open-Meteo (houle, vent, température de l'eau)
-- **Historique** : 17 544 relevés horaires, soit 2 ans
+- **Historique** : depuis le 1er janvier 2024, jusqu’à J−7 (Africa/Casablanca)
 - **Prévisions** : 168 relevés, soit 7 jours glissants
 - **Fraîcheur** : collecte relancée tous les jours à 6h UTC par GitHub Actions
 
@@ -41,10 +41,12 @@ Schéma en étoile, 7 modèles.
 
 **Dimension et faits**
 
-- `dim_temps` — 731 jours
-- `fct_conditions_horaires` — 17 544 lignes
+- `dim_temps` — une ligne par jour
+- `fct_conditions_horaires` — une ligne par heure locale
 
 **Marts**
+
+- `mart_synthese_dashboard` — sept lignes pour le bilan, ordonnées par le préfixe du champ ligne. Pour chaque niveau, le taux correspond aux scores ≥ 7/10 entre 6 h et 19 h inclus. Une heure peut compter pour plusieurs niveaux. Les pics mensuels comparent les taux et donnent priorité au premier mois en cas d’égalité. Les températures couvrent les 24 heures.
 
 - `mart_fenetres_horaires` — les créneaux favorables par jour et par tranche horaire
 - `mart_previsions_notees` — les prévisions à 7 jours, notées
@@ -120,3 +122,9 @@ Aucune clé n'est versionnée : l'authentification passe par un compte de servic
 ## Stack
 
 Python, pandas, BigQuery, dbt, GitHub Actions, Looker Studio, SQL.
+
+## Maintenance quotidienne
+
+Le pipeline détecte les heures locales manquantes, redemande uniquement les journées concernées et filtre les heures déjà présentes avant ajout. Le délai de sept jours laisse le temps aux archives de se compléter. Le workflow sérialise les lancements. Éviter une seconde écriture manuelle simultanée. Les données déjà présentes ne sont pas corrigées rétroactivement.
+
+Si une archive manque, les prévisions et la transformation continuent, puis le job signale l’échec. Vérifier la date de fin dans la synthèse et relancer le workflow si nécessaire. Tests locaux avec `python -m unittest discover -s tests`.

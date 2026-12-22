@@ -5,7 +5,7 @@ Ce script fait UNE seule chose : recopier ce que les API Open-Meteo renvoient
 dans BigQuery, sans rien transformer. Le nettoyage viendra apres.
 
 Deux tables, deux comportements differents, et c'est voulu :
-  - historique  : WRITE_APPEND + row_hash. On ajoute a la suite, jamais on
+  - historique  : ajout par heure locale manquante. On ajoute a la suite, jamais on
                   n'ecrase. Une mesure passee ne change plus.
   - previsions  : REPLACE. Une prevision perimee n'a aucune valeur, la
                   remplacer est le bon comportement.
@@ -21,13 +21,14 @@ import json
 import logging
 import os
 import time
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import pandas_gbq
 import requests
 from dotenv import load_dotenv
-from google.api_core.exceptions import BadRequest, NotFound
+from google.api_core.exceptions import NotFound
 from google.cloud import bigquery
 
 logging.basicConfig(
@@ -52,7 +53,7 @@ FUSEAU = "Africa/Casablanca"
 
 # Periode de l'historique
 DATE_DEBUT = "2024-01-01"
-DATE_FIN = "2025-12-31"
+DELAI_ARCHIVE_JOURS = 7
 
 # Nombre de jours de prevision
 JOURS_PREVISION = 7
@@ -71,17 +72,6 @@ DELAI_MAX_S = 120
 # Deux requetes legeres passent la ou une lourde est refusee.
 TRANCHE_HISTORIQUE_JOURS = 365
 
-# Force la recollecte de l'historique meme s'il est deja complet en base.
-# Utile si la periode est elargie ou si les donnees doivent etre refaites.
-FORCER_HISTORIQUE = os.getenv("COLLECTE_HISTORIQUE", "").lower() in {
-    "1",
-    "true",
-    "oui",
-}
-
-# Pause entre deux appels d'API. Open-Meteo limite le debit par adresse IP, et
-# les runners GitHub ont des adresses partagees donc deja tres sollicitees :
-# trois requetes coup sur coup se font parfois couper sans reponse.
 PAUSE_ENTRE_APPELS_S = 20
 
 # Attentes entre deux tentatives, en secondes.
@@ -213,54 +203,16 @@ def tranches_de_periode(date_debut, date_fin, jours):
         debut = borne + timedelta(days=1)
 
 
-def appeler_api_par_tranches(url, variables, date_debut, date_fin):
-    """Appelle une API d'archive par tranches, puis recolle les morceaux.
-
-    Open-Meteo pondere ses quotas selon le volume demande : mieux vaut deux
-    requetes d'un an qu'une requete de deux ans. Les appels sont deja espaces
-    par appeler_api, ce qui evite de se faire couper entre deux tranches.
-    """
-    morceaux = []
-    for debut, fin in tranches_de_periode(date_debut, date_fin, TRANCHE_HISTORIQUE_JOURS):
-        logger.info(f"Tranche {debut} -> {fin}")
-        morceaux.append(
-            appeler_api(url, variables, {"start_date": debut, "end_date": fin})
-        )
-
-    complet = pd.concat(morceaux, ignore_index=True)
-
-    # Les bornes des tranches ne doivent ni se chevaucher ni laisser de trou.
-    # On le verifie plutot que de le supposer.
-    doublons = complet["time"].duplicated().sum()
-    if doublons:
-        raise RuntimeError(
-            f"{doublons} heure(s) en double apres recollage des tranches de {url}"
-        )
-
-    return complet
-
-
-def collecter_historique():
-    """Houle (Marine) + meteo (Archive), sur la periode fixee.
-
-    Les deux API sont interrogees par tranches d'un an : une requete de deux
-    ans sur huit variables pese trop lourd pour le limiteur d'Open-Meteo et
-    se fait etrangler, surtout depuis une IP partagee comme celle des runners
-    GitHub.
-    """
-    mer = appeler_api_par_tranches(
-        "https://marine-api.open-meteo.com/v1/marine",
-        VARIABLES_MER,
-        DATE_DEBUT,
-        DATE_FIN,
-    )
-    meteo = appeler_api_par_tranches(
-        "https://archive-api.open-meteo.com/v1/archive",
-        VARIABLES_METEO,
-        DATE_DEBUT,
-        DATE_FIN,
-    )
-
+def collecter_historique(debut, fin):
+    """Ne valider que des journées complètes, dans le fuseau du rapport."""
+    params = {"start_date": debut, "end_date": fin}
+    mer = appeler_api("https://marine-api.open-meteo.com/v1/marine", VARIABLES_MER, params)
+    meteo = appeler_api("https://archive-api.open-meteo.com/v1/archive", VARIABLES_METEO, params)
+    attendu = pd.date_range(debut, pd.Timestamp(fin) + pd.Timedelta(days=1),
+                            freq="h", inclusive="left")
+    for df, colonnes in [(mer, VARIABLES_MER), (meteo, VARIABLES_METEO)]:
+        if not pd.DatetimeIndex(df["time"]).equals(attendu) or df[colonnes].isna().any().any():
+            raise ValueError(f"Archive incomplète ou dupliquée du {debut} au {fin}")
     return fusionner(mer, meteo)
 
 
@@ -304,91 +256,42 @@ def enrichir(df):
     return df
 
 
-def hashes_existants(nom_table):
-    """Renvoie l'ensemble des row_hash deja presents dans la table.
-
-    Un set plutot qu'une liste : la verification d'appartenance est immediate.
-    """
+def heures_existantes():
     try:
-        requete = f"SELECT DISTINCT row_hash FROM `{PROJET_GCP}.{DATASET}.{nom_table}`"
-        return {ligne.row_hash for ligne in client.query(requete).result()}
+        sql = f"SELECT time FROM `{PROJET_GCP}.{DATASET}.historique`"
+        return {r.time for r in client.query(sql).result()}
     except NotFound:
-        # La table n'existe pas encore : il n'y a donc aucun hash connu.
         return set()
-    except BadRequest:
-        # La table existe mais date d'avant l'ajout de row_hash. On ne peut
-        # pas dedupliquer contre elle : il faut la reconstruire une fois.
-        raise RuntimeError(
-            f"La table {nom_table} n'a pas de colonne row_hash. "
-            f"Supprimez-la une fois, elle sera recreee au bon schema :\n"
-            f"    bq rm -f -t {PROJET_GCP}:{DATASET}.{nom_table}"
-        )
 
 
-def heures_attendues():
-    """Nombre d'heures que doit contenir l'historique, bornes comprises."""
-    debut = datetime.fromisoformat(DATE_DEBUT)
-    fin = datetime.fromisoformat(DATE_FIN)
-    return int((fin - debut).total_seconds() // 3600) + 24
+def plages_manquantes(existantes, debut, fin):
+    """Regrouper les jours incomplets, même au milieu de l'historique."""
+    jour = datetime.fromisoformat(debut)
+    borne = datetime.fromisoformat(fin)
+    premier = None
+    while jour <= borne:
+        manque = any(jour + timedelta(hours=h) not in existantes for h in range(24))
+        if manque and premier is None:
+            premier = jour
+        if premier is not None and (not manque or jour == borne):
+            dernier = jour if manque else jour - timedelta(days=1)
+            yield from tranches_de_periode(premier.date().isoformat(),
+                                           dernier.date().isoformat(),
+                                           TRANCHE_HISTORIQUE_JOURS)
+            premier = None
+        jour += timedelta(days=1)
 
 
-def historique_deja_complet():
-    """L'historique couvre-t-il deja toute la periode demandee ?
-
-    La periode est passee et figee : du 1er janvier 2024 au 31 decembre 2025.
-    Une fois ces heures en base, elles ne changeront plus jamais. Les
-    recollecter chaque matin ne sert a rien -- et c'est justement l'appel le
-    plus lourd (17 544 lignes), le seul que l'API Archive refuse aux serveurs
-    de GitHub Actions.
-
-    On interroge donc la base avant d'interroger l'API. Pour forcer une
-    recollecte malgre tout (periode elargie, donnees corrompues) :
-        COLLECTE_HISTORIQUE=1 python pipeline.py
-    """
-    if FORCER_HISTORIQUE:
-        logger.info("COLLECTE_HISTORIQUE demande : recollecte forcee.")
-        return False
-
-    try:
-        requete = f"SELECT count(*) AS n FROM `{PROJET_GCP}.{DATASET}.historique`"
-        lignes_en_base = next(iter(client.query(requete).result())).n
-    except NotFound:
-        return False
-
-    attendu = heures_attendues()
-    if lignes_en_base >= attendu:
-        logger.info(
-            f"Historique deja complet ({lignes_en_base} lignes pour {attendu} "
-            f"heures attendues) : collecte ignoree."
-        )
-        return True
-
-    logger.info(
-        f"Historique incomplet ({lignes_en_base} lignes sur {attendu}) : "
-        f"collecte relancee."
-    )
-    return False
-
-
-def charger_historique(df):
-    """N'insere que les lignes nouvelles, a la suite des precedentes."""
-    deja_en_base = hashes_existants("historique")
-    nouvelles = df[~df["row_hash"].isin(deja_en_base)]
-
-    if nouvelles.empty:
-        logger.info("Historique : aucune nouvelle ligne, tout est deja en base.")
-        return
-
-    pandas_gbq.to_gbq(
-        nouvelles,
-        destination_table=f"{DATASET}.historique",
-        project_id=PROJET_GCP,
-        if_exists="append",
-    )
-    logger.info(
-        f"Historique : {len(nouvelles)} nouvelle(s) ligne(s) "
-        f"sur {len(df)} collectee(s)."
-    )
+def actualiser_historique():
+    fin = (datetime.now(ZoneInfo(FUSEAU)).date() - timedelta(days=DELAI_ARCHIVE_JOURS))
+    existantes = heures_existantes()
+    for debut, dernier in plages_manquantes(existantes, DATE_DEBUT, fin.isoformat()):
+        df = enrichir(collecter_historique(debut, dernier))
+        nouvelles = df[~df["time"].isin(existantes)]
+        if not nouvelles.empty:
+            pandas_gbq.to_gbq(nouvelles, destination_table=f"{DATASET}.historique",
+                              project_id=PROJET_GCP, if_exists="append")
+            logger.info("%s à %s : %d heures ajoutées", debut, dernier, len(nouvelles))
 
 
 def charger_previsions(df):
@@ -403,17 +306,8 @@ def charger_previsions(df):
 
 
 def main():
-    """Collecte les deux jeux, puis les charge chacun selon sa regle.
-
-    L'historique n'est collecte que s'il manque en base : il porte sur une
-    periode passee et figee. Les previsions, elles, sont rechargees a chaque
-    execution -- c'est tout leur interet.
-    """
-    if not historique_deja_complet():
-        charger_historique(enrichir(collecter_historique()))
-
     charger_previsions(enrichir(collecter_previsions()))
-    logger.info("Collecte Taghazout terminee.")
+    actualiser_historique()
 
 
 if __name__ == "__main__":
