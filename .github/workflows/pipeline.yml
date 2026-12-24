@@ -1,6 +1,6 @@
 name: Pipeline Taghazout
 
-# Declenchement : chaque jour a 6h UTC, ou manuellement
+# Declenchement : chaque jour a 00h17 UTC (apres minuit au Maroc), ou manuellement
 #
 # LIMITE CONNUE
 # -------------
@@ -21,7 +21,7 @@ name: Pipeline Taghazout
 # general, la nouvelle execution tirant une autre adresse.
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "17 0 * * *"
   workflow_dispatch:
 
 concurrency:
