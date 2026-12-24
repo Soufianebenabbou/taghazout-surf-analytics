@@ -19,19 +19,39 @@ Pour chacun des deux spots, 520 heures sur 1 302 remplissent les deux critères 
 
 Le classement du rapport évolue avec les données.
 
-![Vue des saisons](docs/dashboard-1-saison.png)
-
 ## Parcourir les cinq pages
 
-1. **Quelle saison ?** Comparer le score intermédiaire, la hauteur des vagues, la température de l’eau et le brouillard.
-2. **Quelle heure ?** Croiser le score moyen des 14 créneaux de 6 h à 19 h avec la fréquence du brouillard sur 24 heures.
-3. **Quel niveau ?** Comparer sept spots au fil des mois, puis les localiser sur la carte.
-4. **Les 7 prochains jours** Repérer la meilleure note prévue chaque jour et les créneaux correspondants.
-5. **Ce qu’il faut retenir** Consulter les résultats par niveau, la période réellement couverte et les limites de l’analyse.
+Ces captures datent du 24 décembre 2026. Cliquez sur une image pour ouvrir la page correspondante dans le tableau de bord interactif.
 
-![Heures et mois](docs/dashboard-2-heure.png)
+### 1. Quelle saison ?
 
-[![Page 3 — Résultats mensuels des sept spots par niveau et carte de la baie de Taghazout](docs/dashboard-3-spots.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_e476u2508d)
+Comparer le score intermédiaire, la hauteur des vagues, la température de l’eau et le brouillard.
+
+[![Page 1 — Taghazout au rythme du surf, quatre indicateurs et quatre courbes mensuelles](docs/dashboard-1-saison.png)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/NcZCG)
+
+### 2. Quelle heure ?
+
+Croiser les scores moyens de 6 h à 19 h avec la fréquence du brouillard sur 24 heures.
+
+[![Page 2 — Scores par mois et par heure et évolution du brouillard sur une journée](docs/dashboard-2-horaires.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_l1zbdhw08d)
+
+### 3. Quel niveau ?
+
+Comparer les sept spots au fil des mois et les localiser sur la carte de la baie.
+
+[![Page 3 — Meilleurs mois pour trois niveaux, tableau des sept spots et carte de la baie](docs/dashboard-3-spots.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_e476u2508d)
+
+### 4. Les 7 prochains jours
+
+Repérer la meilleure note de chaque journée et les créneaux correspondants. Cette capture couvre la semaine du 24 au 30 décembre 2026. Ouvrez la page interactive pour consulter les dernières prévisions.
+
+[![Page 4 — Prévisions du 24 au 30 décembre 2026 et notes de surf heure par heure](docs/dashboard-4-previsions.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_ap721cw18d)
+
+### 5. Ce qu’il faut retenir
+
+Retrouver les résultats par niveau, les recommandations et les limites de l’analyse.
+
+[![Page 5 — Bilan des heures favorables pour les débutants, les intermédiaires et les confirmés](docs/dashboard-5-synthese.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_3tykyhb39d)
 
 ## Comment lire les pourcentages
 
