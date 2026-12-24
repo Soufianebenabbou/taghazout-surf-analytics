@@ -1,130 +1,91 @@
-# taghazout-surf-analytics
+# Surf à Taghazout · Quand, où et à quelle heure surfer ?
 
-Pipeline de données sur les conditions de mer à Taghazout (Maroc).
-API Open-Meteo → BigQuery → dbt → Looker Studio.
+[Explorer le tableau de bord interactif](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72)
 
-Le but : savoir quand les conditions sont bonnes pour surfer à Taghazout, et pour quel niveau.
+Peut-on conseiller le même mois à quelqu’un qui apprend à surfer et à quelqu’un qui cherche une houle plus puissante ? Ce projet compare les conditions de la baie de Taghazout, au Maroc, pour trois niveaux de pratique et sept spots.
 
-**Dashboard :** [Surf à Taghazout](https://lookerstudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72)
+Le tableau de bord associe les relevés horaires depuis janvier 2024 aux prévisions sur sept jours. Python collecte les données, BigQuery les stocke, dbt calcule les scores et Looker Studio présente les résultats.
 
-![Quelle saison](docs/dashboard-1-saison.png)
+## Un exemple de lecture
 
-![Quand surfer, selon le mois](docs/dashboard-2-heure.png)
+Sur les données du 1er janvier 2024 au 16 décembre 2026, **juillet** arrive en tête pour les débutants à l’échelle de la baie. Le score atteint au moins 7/10 pendant 70,0 % des heures de jour (de 6 h à 19 h incluses dans le modèle). Si l’on ajoute la plage de hauteur de Banana Beach ou de Panoramas, **mai** passe devant juillet.
 
-![Quel niveau](docs/dashboard-3-niveau.png)
+| Critère pour les débutants | Mai | Juillet |
+| --- | ---: | ---: |
+| Score de la baie ≥ 7/10 | 62,5 % | 70,0 % |
+| Même score et hauteur compatible avec Banana Beach ou Panoramas | 39,9 % | 35,5 % |
 
-## Données
+Pour chacun des deux spots, 520 heures sur 1 302 remplissent les deux critères en mai, contre 462 sur 1 302 en juillet. Les taux sont identiques parce que les deux plages commencent à 1 m et que le score débutant ne peut plus atteindre 7/10 dès 2 m. La différence entre leurs plafonds (2,5 m et 3 m) n’intervient donc pas dans le calcul.
 
-- **Source** : API Marine d'Open-Meteo (houle, vent, température de l'eau)
-- **Historique** : depuis le 1er janvier 2024, jusqu’à J−7 (Africa/Casablanca)
-- **Prévisions** : 168 relevés, soit 7 jours glissants
-- **Fraîcheur** : collecte relancée tous les jours à 6h UTC par GitHub Actions
+Le classement du rapport évolue avec les données.
 
-## Architecture
+![Vue des saisons](docs/dashboard-1-saison.png)
 
-```
-API Open-Meteo
-  -> collecte Python (collecte/, pipeline.py)
-  -> BigQuery, dataset taghazout_raw
-  -> dbt : staging, puis dimension + faits, puis marts
-  -> Looker Studio
-```
+## Parcourir les cinq pages
 
-## Modèles dbt
+1. **Quelle saison ?** Comparer le score intermédiaire, la hauteur des vagues, la température de l’eau et le brouillard.
+2. **Quelle heure ?** Croiser le score moyen des 14 créneaux de 6 h à 19 h avec la fréquence du brouillard sur 24 heures.
+3. **Quel niveau ?** Comparer sept spots au fil des mois, puis les localiser sur la carte.
+4. **Les 7 prochains jours** Repérer la meilleure note prévue chaque jour et les créneaux correspondants.
+5. **Ce qu’il faut retenir** Consulter les résultats par niveau, la période réellement couverte et les limites de l’analyse.
 
-Schéma en étoile, 7 modèles.
+![Heures et mois](docs/dashboard-2-heure.png)
 
-**Staging**
+[![Page 3 — Résultats mensuels des sept spots par niveau et carte de la baie de Taghazout](docs/dashboard-3-spots.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_e476u2508d)
 
-- `stg_conditions_historique`
-- `stg_conditions_previsions`
+## Comment lire les pourcentages
 
-**Dimension et faits**
+Les observations météo et marines proviennent des [API Open-Meteo](https://open-meteo.com/). Le projet calcule une note sur 10 pour chaque profil à partir de la hauteur des vagues, de la période et du vent. Le champ `score_surf` correspond au profil intermédiaire. Les deux autres profils utilisent `score_debutant` et `score_confirme`.
 
-- `dim_temps` — une ligne par jour
-- `fct_conditions_horaires` — une ligne par heure locale
+- **Baie, page 5.** Pour chaque profil, on divise le nombre d’heures notées au moins 7/10 par le nombre total d’heures observées entre 6 h et 19 h incluses. Une même heure peut convenir à plusieurs profils.
+- **Spot, page 3.** Le dénominateur reste le même. L’heure doit aussi respecter la plage de hauteur du spot. Le niveau minimum du guide détermine le profil affiché. Panoramas figure ainsi parmi les débutants et reste également accessible aux intermédiaires selon le guide.
+- **Brouillard.** La page 1 décrit la plage de 6 h à 19 h. La page 2 montre chaque heure de la journée. L’indicateur estime les conditions propices au brouillard à partir de l’humidité et du point de rosée.
+- **Température de l’eau.** Les moyennes mensuelles couvrent les 24 heures.
 
-**Marts**
+Le [guide des sept spots d’Immersi Travel](https://immersi-travel.com/spots-surf-taghazout/) fournit les niveaux et les plages de houle repris dans [la table des spots](transformation/taghazout_transform/seeds/spots_taghazout.csv). Le projet calcule les pourcentages mensuels à partir des relevés horaires.
 
-- `mart_synthese_dashboard` — sept lignes pour le bilan, ordonnées par le préfixe du champ ligne. Pour chaque niveau, le taux correspond aux scores ≥ 7/10 entre 6 h et 19 h inclus. Une heure peut compter pour plusieurs niveaux. Les pics mensuels comparent les taux et donnent priorité au premier mois en cas d’égalité. Les températures couvrent les 24 heures.
+### Limites
 
-- `mart_fenetres_horaires` — les créneaux favorables par jour et par tranche horaire
-- `mart_previsions_notees` — les prévisions à 7 jours, notées
-- `mart_saisonnalite_mensuelle` — la saisonnalité mois par mois
+Un seul point de mesure représente la baie. Le modèle utilise la hauteur des vagues comme approximation de la houle décrite dans les guides. Il ne restitue pas la transformation des vagues sur chaque fond, la marée ou la fréquentation. Les résultats estiment la fréquence de conditions favorables. Ils ne garantissent pas la sécurité d’une session. Un mois incomplet peut encore modifier le classement.
 
-## Dashboard
+Les fourchettes de houle de La Source, d’Anchor Point et de Boilers se chevauchent. En février, la hauteur seule convient aux trois spots pendant 47,1 % des heures de jour. Avec le seuil de 7/10, le taux atteint 25,9 % à La Source (intermédiaire) et 15,3 % à Anchor Point et à Boilers (confirmé).
 
-Cinq pages, une question par page.
+## Architecture et modèles
 
-1. **Quelle saison** — comment la houle et sa période structurent l'année.
-2. **Quand surfer, selon le mois** — une heatmap 12 mois × 14 heures, score moyen par créneau.
-3. **Quel niveau** — les fenêtres notées 7/10 ou plus, pour débutant, intermédiaire et expérimenté.
-4. **Les 7 prochains jours** — les 168 heures de prévisions, notées heure par heure.
-5. **Ce qu'il faut retenir** — les constats, les recommandations par niveau, et les limites de l'analyse.
+Open-Meteo → Python et pandas → BigQuery → dbt → Looker Studio
 
-Chaque page porte une lecture écrite du graphique, pas seulement le graphique.
+| Étape | Modèles dbt | Résultat |
+| --- | --- | --- |
+| Préparation | `stg_conditions_historique`, `stg_conditions_previsions` | Unités, dates et indicateurs communs |
+| Temps | `dim_temps` | Une ligne par jour |
+| Relevés | `fct_conditions_horaires`, `fct_spots_horaires` | Scores horaires et compatibilité de hauteur par spot |
+| Exploration | `mart_saisonnalite_mensuelle`, `mart_fenetres_horaires` | Comparaisons par mois et par heure |
+| Spots | `mart_spots_mensuel` | Taux combiné, hauteur seule et score seul |
+| Prévisions | `mart_previsions_notees` | Notes horaires sur les sept jours collectés |
+| Synthèse | `mart_synthese_dashboard` | Sept lignes de constats recalculées |
 
-## Scoring
+## Mise à jour et qualité
 
-La note sur 10 n'est pas dans la donnée source, elle est calculée dans dbt.
+GitHub Actions programme une collecte quotidienne à **00 h 17 UTC**. L’heure réelle de démarrage peut varier. Le projet travaille en heure locale de Casablanca. Les archives remontent au 1er janvier 2024, avec un délai de sept jours. Le pipeline recherche les heures absentes et ajoute uniquement les relevés manquants. Les prévisions sont remplacées à chaque collecte.
 
-Trois composantes : `points_taille`, `points_periode`, `points_vent`. Elles donnent `score_surf`,
-puis deux variantes selon le niveau, `score_debutant` et `score_confirme`,
-et enfin `niveau_favorise` : le niveau qui aurait passé la meilleure session sur ce créneau.
+Les appels à Open-Meteo sont relancés après 1, 3 puis 5 minutes en cas d’échec. Les tests dbt contrôlent notamment la fraîcheur des prévisions, les scores et la cohérence entre les résultats par spot et par niveau. Si la collecte des archives échoue, le pipeline poursuit les transformations puis signale l’erreur. Vérifier les dates affichées avant de relancer le workflow manuellement.
 
-Deux indicateurs dérivés complètent le modèle : `vent_offshore` et `brouillard`.
+## Exécution
 
-## Fiabilité
+Le projet requiert Python 3.12, un projet Google Cloud avec BigQuery actif et une authentification autorisée. Définir `GCP_PROJECT_ID` dans un fichier local `.env` et vérifier les sources, la région et la cible dbt avant tout chargement. Les identifiants restent hors du dépôt.
 
-Open-Meteo limite ses appels par adresse IP. Les runners GitHub partagent leurs IP,
-donc certains matins l'appel part en timeout sans que le code soit en cause.
-
-Ce qui est en place :
-
-- réessais après 1, 3 puis 5 minutes
-- test dbt `test_previsions_fraiches` : si la donnée n'est pas à jour, il remonte dès le lendemain
-- relance manuelle possible depuis GitHub Actions
-
-Une collecte ratée ne passe donc pas inaperçue.
-
-## Structure
-
-```
-.github/workflows/      collecte quotidienne
-collecte/               appels API et chargement BigQuery
-transformation/
-  taghazout_transform/  projet dbt
-docs/                   captures du dashboard
-pipeline.py             point d'entrée
-requirements.txt
-```
-
-## Relancer le projet
+Depuis la racine du projet, installer les dépendances et exécuter les tests locaux.
 
 ```bash
-# dépendances
 pip install -r requirements.txt
-
-# collecte + chargement dans BigQuery
-python pipeline.py
-
-# transformations dbt
-cd transformation
-dbt run --project-dir taghazout_transform
-
-# tests de qualité
-dbt test --project-dir taghazout_transform
+python -m unittest discover -s tests
 ```
 
-Il faut un projet GCP avec BigQuery activé et un profil dbt dans `~/.dbt/profiles.yml`.
-Aucune clé n'est versionnée : l'authentification passe par un compte de service ignoré par `.gitignore`.
+Pour une exécution complète, configurer le profil dbt puis lancer la collecte et les transformations. Cette commande écrit dans BigQuery et remplace les prévisions. Éviter une exécution simultanée avec GitHub Actions.
 
-## Stack
+```bash
+export DBT_PROFILES_DIR="$PWD/transformation/taghazout_transform"
+python pipeline.py
+```
 
-Python, pandas, BigQuery, dbt, GitHub Actions, Looker Studio, SQL.
-
-## Maintenance quotidienne
-
-Le pipeline détecte les heures locales manquantes, redemande uniquement les journées concernées et filtre les heures déjà présentes avant ajout. Le délai de sept jours laisse le temps aux archives de se compléter. Le workflow sérialise les lancements. Éviter une seconde écriture manuelle simultanée. Les données déjà présentes ne sont pas corrigées rétroactivement.
-
-Si une archive manque, les prévisions et la transformation continuent, puis le job signale l’échec. Vérifier la date de fin dans la synthèse et relancer le workflow si nécessaire. Tests locaux avec `python -m unittest discover -s tests`.
+La collecte se trouve dans `collecte/`, les modèles et les tests SQL dans `transformation/taghazout_transform/`, les captures dans `docs/` et la planification dans `.github/workflows/pipeline.yml`.
