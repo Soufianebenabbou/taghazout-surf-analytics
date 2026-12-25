@@ -21,7 +21,7 @@ Le classement du rapport évolue avec les données.
 
 ## Parcourir les cinq pages
 
-Ces captures datent du 24 décembre 2026. Cliquez sur une image pour ouvrir la page correspondante dans le tableau de bord interactif.
+Les captures des pages 1 et 4 datent du 25 décembre 2026, celles des pages 2, 3 et 5 du 24 décembre 2026. Cliquez sur une image pour ouvrir la page correspondante dans le tableau de bord interactif.
 
 ### 1. Quelle saison ?
 
@@ -43,9 +43,9 @@ Comparer les sept spots au fil des mois et les localiser sur la carte de la baie
 
 ### 4. Les 7 prochains jours
 
-Repérer la meilleure note de chaque journée et les créneaux correspondants. Cette capture couvre la semaine du 24 au 30 décembre 2026. Ouvrez la page interactive pour consulter les dernières prévisions.
+Repérer la meilleure note de chaque journée et les créneaux correspondants. Cette capture couvre la semaine du 25 au 31 décembre 2026. Ouvrez la page interactive pour consulter les dernières prévisions.
 
-[![Page 4 — Prévisions du 24 au 30 décembre 2026 et notes de surf heure par heure](docs/dashboard-4-previsions.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_ap721cw18d)
+[![Page 4 — Prévisions du 25 au 31 décembre 2026 et notes de surf heure par heure](docs/dashboard-4-previsions.jpg)](https://datastudio.google.com/reporting/35c6ce0c-0e2d-4020-8a93-a16144a7ec72/page/p_ap721cw18d)
 
 ### 5. Ce qu’il faut retenir
 
@@ -57,7 +57,7 @@ Retrouver les résultats par niveau, les recommandations et les limites de l’a
 
 Les observations météo et marines proviennent des [API Open-Meteo](https://open-meteo.com/). Le projet calcule une note sur 10 pour chaque profil à partir de la hauteur des vagues, de la période et du vent. Le champ `score_surf` correspond au profil intermédiaire. Les deux autres profils utilisent `score_debutant` et `score_confirme`.
 
-- **Baie, page 5.** Pour chaque profil, on divise le nombre d’heures notées au moins 7/10 par le nombre total d’heures observées entre 6 h et 19 h incluses. Une même heure peut convenir à plusieurs profils.
+- **Baie, page 5.** Pour chaque profil, on divise le nombre d’heures notées au moins 7/10 par le nombre total d’heures observées entre 6 h et 19 h incluses. La carte « Top heures » de la page 1 reprend ce calcul pour le profil intermédiaire. Chaque heure a le même poids, quelle que soit la durée du mois. Une même heure peut convenir à plusieurs profils.
 - **Spot, page 3.** Le dénominateur reste le même. L’heure doit aussi respecter la plage de hauteur du spot. Le niveau minimum du guide détermine le profil affiché. Panoramas figure ainsi parmi les débutants et reste également accessible aux intermédiaires selon le guide.
 - **Brouillard.** La page 1 décrit la plage de 6 h à 19 h. La page 2 montre chaque heure de la journée. L’indicateur estime les conditions propices au brouillard à partir de l’humidité et du point de rosée.
 - **Température de l’eau.** Les moyennes mensuelles couvrent les 24 heures.
